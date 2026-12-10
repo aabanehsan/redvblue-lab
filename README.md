@@ -1,0 +1,82 @@
+# redvblue-lab
+
+[![CI](https://github.com/aabanehsan/redvblue-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/aabanehsan/redvblue-lab/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.10%2B-0d1117?style=for-the-badge&logo=python&labelColor=161b22&logoColor=39d353)
+![License](https://img.shields.io/badge/license-MIT-0d1117?style=for-the-badge&labelColor=161b22&color=39d353)
+![Status](https://img.shields.io/badge/status-early-0d1117?style=for-the-badge&labelColor=161b22&color=c9d1d9)
+
+An open-source red vs blue cyber range, built in the open. The goal is a lab you can bring up with one command: vulnerable services on isolated networks, a benign adversary emulator mapped to MITRE ATT&CK, blue team telemetry, and a scoreboard.
+
+**Where it is today:** the scoring engine. It reads an event log from an exercise and scores both teams. Scenario packs, the emulator and the telemetry stack come next (see [ROADMAP.md](ROADMAP.md)). Nothing else is claimed here until it exists.
+
+```
+$ rvb score examples/sample-events.jsonl
+rvb scoreboard
+--------------
+  RED      70   steps=3  flags=1
+  BLUE     16   detected=1/3  contained=1/3  false_positives=1
+  availability 75.0%
+```
+
+> **Safety.** The lab will contain intentionally vulnerable services. They must only ever run on an internal-only network, never on a host reachable from the internet or a shared network. Every scenario pack will ship with this warning and compose files that do not publish ports to the host's public interfaces.
+
+## Why
+
+Most red vs blue practice is informal: someone attacks, someone defends, and nobody can say afterward who actually won. Scoring from machine-readable events makes rounds repeatable and gives the blue team feedback on detection speed, not just whether they stayed up.
+
+## How scoring works
+
+Events are JSON Lines. Five types are supported:
+
+| Event | Fields | Meaning |
+|---|---|---|
+| `service_status` | `service`, `up` | A health check result |
+| `attack_step` | `id`, `technique`, `target`, `success` | A red team action, tagged with an ATT&CK technique ID |
+| `detection` | `attack_id` | A blue team alert tied to a step |
+| `containment` | `attack_id` | The blue team stopped that step's access |
+| `flag` | `flag_id` | A red team flag capture |
+
+Every event also carries `ts`, seconds from the start of the round.
+
+Default points (all overridable with `--config`):
+
+- Red: 10 per successful step (once per technique and target), 50 per flag.
+- Blue: 1 per healthy service check, 10 for a detection within 300 s (3 if later), 15 for containment within 900 s (5 if later).
+- Penalties: -5 for a successful attack that was never detected, -2 for a detection that matches no real attack.
+
+## Quick start
+
+```
+git clone https://github.com/aabanehsan/redvblue-lab.git
+cd redvblue-lab
+pip install -e ".[dev]"
+rvb score examples/sample-events.jsonl -v
+rvb score examples/sample-events.jsonl --json
+pytest
+```
+
+Override points with a JSON file:
+
+```
+echo '{"flag_points": 100, "missed_penalty": 0}' > rules.json
+rvb score examples/sample-events.jsonl -c rules.json
+```
+
+## Layout
+
+```
+rvb/scoring.py   event parsing, validation and the scoring rules
+rvb/cli.py       the `rvb` command
+examples/        a sample event log
+tests/           pytest suite
+```
+
+## Limitations
+
+- Scoring only. There are no vulnerable services, emulator or telemetry yet.
+- The event log is trusted input from the range. It is validated for shape, not signed.
+- Scores are a teaching aid, not a measure of real-world security.
+
+## License
+
+MIT

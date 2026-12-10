@@ -1,0 +1,12 @@
+# Sample exercise. Times are seconds from the start of the round.
+{"ts": 0,   "type": "service_status", "service": "web", "up": true}
+{"ts": 0,   "type": "service_status", "service": "ssh", "up": true}
+{"ts": 60,  "type": "attack_step", "id": "a1", "technique": "T1190", "target": "web", "success": true}
+{"ts": 95,  "type": "detection", "attack_id": "a1"}
+{"ts": 120, "type": "attack_step", "id": "a2", "technique": "T1110", "target": "ssh", "success": true}
+{"ts": 150, "type": "service_status", "service": "web", "up": false}
+{"ts": 200, "type": "containment", "attack_id": "a1"}
+{"ts": 240, "type": "attack_step", "id": "a3", "technique": "T1190", "target": "web", "success": true}
+{"ts": 300, "type": "flag", "flag_id": "web-root"}
+{"ts": 320, "type": "detection", "attack_id": "nothing"}
+{"ts": 600, "type": "service_status", "service": "web", "up": true}

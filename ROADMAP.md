@@ -1,0 +1,30 @@
+# Roadmap
+
+Checked items are shipped.
+
+## v0.1: Scoring
+- [x] Event format and scoring engine
+- [x] `rvb score` CLI, tests, CI
+
+## v0.2: First scenario pack (Linux)
+- [ ] `scenarios/linux-basic`: two weakly configured Linux containers on an internal-only Docker network
+- [ ] Health checker that writes `service_status` events
+- [ ] `make up` / `make down` one-command setup, no ports published on the host
+- [ ] Hardening playbook for the blue team
+
+## v0.3: Adversary emulation
+- [ ] Benign emulator that runs scripted steps, tagged with ATT&CK technique IDs, and writes `attack_step` events
+- [ ] Steps limited to the lab network and refuse any target outside it
+
+## v0.4: Blue team telemetry
+- [ ] Elastic stack (Elasticsearch, Kibana, Filebeat) in a compose profile
+- [ ] Starter detections for each emulated technique
+- [ ] Detections write `detection` events automatically
+
+## v0.5: Scoreboard
+- [ ] Live web scoreboard
+- [ ] Round timer and reset
+
+## v0.6: More packs
+- [ ] Web scenario pack
+- [ ] AD-lite pack
