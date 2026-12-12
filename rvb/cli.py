@@ -7,6 +7,7 @@ import json
 import sys
 
 from . import __version__
+from .health import dump_events, load_manifest, watch
 from .scoring import EventError, ScoreConfig, parse_events, score
 
 
@@ -19,6 +20,11 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("-c", "--config", help="JSON file overriding point values")
     s.add_argument("--json", action="store_true", help="print machine-readable output")
     s.add_argument("-v", "--verbose", action="store_true", help="list every scoring entry")
+    h = sub.add_parser("health", help="probe a scenario's services and print service_status events")
+    h.add_argument("manifest", help="scenario manifest (JSON)")
+    h.add_argument("-n", "--count", type=int, default=1, help="number of check rounds (default 1)")
+    h.add_argument("-i", "--interval", type=float, default=10.0, help="seconds between rounds")
+    h.add_argument("-o", "--out", help="append events to this file instead of stdout")
     return p
 
 
@@ -35,8 +41,28 @@ def render(res) -> str:
     return "\n".join(out)
 
 
+def run_health(args) -> int:
+    try:
+        if args.count < 1:
+            raise EventError("--count must be at least 1")
+        with open(args.manifest, encoding="utf-8") as fh:
+            services = load_manifest(json.load(fh))
+        text = dump_events(watch(services, args.count, args.interval))
+        if args.out:
+            with open(args.out, "a", encoding="utf-8") as fh:
+                fh.write(text)
+        else:
+            print(text, end="")
+    except (EventError, OSError, json.JSONDecodeError) as exc:
+        print(f"rvb: error: {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.cmd == "health":
+        return run_health(args)
     try:
         cfg = ScoreConfig()
         if args.config:

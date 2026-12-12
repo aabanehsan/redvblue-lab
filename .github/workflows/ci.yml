@@ -19,3 +19,4 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: pytest -q
       - run: rvb score examples/sample-events.jsonl -v
+      - run: python -c "import json,sys;from rvb.health import load_manifest;load_manifest(json.load(open('scenarios/linux-basic/manifest.json')))"

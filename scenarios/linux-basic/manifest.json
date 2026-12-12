@@ -1,0 +1,7 @@
+{
+  "name": "linux-basic",
+  "services": [
+    {"name": "web", "type": "http", "host": "10.77.0.10", "port": 80, "path": "/", "expect_status": 200},
+    {"name": "ssh", "type": "tcp", "host": "10.77.0.11", "port": 22}
+  ]
+}

@@ -44,6 +44,18 @@ Default points (all overridable with `--config`):
 - Blue: 1 per healthy service check, 10 for a detection within 300 s (3 if later), 15 for containment within 900 s (5 if later).
 - Penalties: -5 for a successful attack that was never detected, -2 for a detection that matches no real attack.
 
+## Health checks
+
+`rvb health` reads a scenario manifest, probes each service and prints `service_status` events, so the scoreboard gets uptime from real checks instead of a hand-written log.
+
+```
+$ rvb health scenarios/linux-basic/manifest.json -n 3 -i 10 -o events.jsonl
+```
+
+A manifest lists services with `name`, `type` (`tcp` or `http`), `host`, `port`, and for HTTP an optional `path` and `expect_status`. The checker only probes private, loopback or link-local addresses. A manifest that names a public host is rejected before anything is sent.
+
+The `linux-basic` manifest lists the two services the first scenario pack will run. The containers themselves are not in the repo yet.
+
 ## Quick start
 
 ```
@@ -66,14 +78,17 @@ rvb score examples/sample-events.jsonl -c rules.json
 
 ```
 rvb/scoring.py   event parsing, validation and the scoring rules
+rvb/health.py    manifest loader and service health checker
 rvb/cli.py       the `rvb` command
+scenarios/       scenario manifests (containers come in v0.2)
 examples/        a sample event log
 tests/           pytest suite
 ```
 
 ## Limitations
 
-- Scoring only. There are no vulnerable services, emulator or telemetry yet.
+- Scoring and health checks only. There are no vulnerable services, emulator or telemetry yet.
+- Health checks cover TCP connect and HTTP status. They do not test that a service behaves correctly.
 - The event log is trusted input from the range. It is validated for shape, not signed.
 - Scores are a teaching aid, not a measure of real-world security.
 
