@@ -6,7 +6,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 - `rvb health`: probes the services in a scenario manifest over TCP or HTTP and prints `service_status` events that `rvb score` reads
 - The checker refuses any host that resolves to a public address
-- `scenarios/linux-basic/manifest.json`, the service list for the first scenario pack (containers come next)
+- `scenarios/linux-basic/manifest.json`, the service list for the first scenario pack 
+- `scenarios/linux-basic/compose.yaml`: nginx and OpenSSH containers with deliberate weaknesses on an internal-only network at 10.77.0.0/24, no published ports
+- Tests that fail if a scenario network is not `internal`, a service publishes ports, uses host networking, is privileged or mounts the Docker socket, or if manifest addresses drift from the compose file
+- CI job that validates and builds the scenario images
 
 ## [0.1.0] - 2026-12-09
 ### Added

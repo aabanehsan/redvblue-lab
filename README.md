@@ -54,7 +54,19 @@ $ rvb health scenarios/linux-basic/manifest.json -n 3 -i 10 -o events.jsonl
 
 A manifest lists services with `name`, `type` (`tcp` or `http`), `host`, `port`, and for HTTP an optional `path` and `expect_status`. The checker only probes private, loopback or link-local addresses. A manifest that names a public host is rejected before anything is sent.
 
-The `linux-basic` manifest lists the two services the first scenario pack will run. The containers themselves are not in the repo yet.
+The `linux-basic` manifest lists the two services of the first scenario pack.
+
+## Scenario: linux-basic
+
+Two weak containers (nginx and OpenSSH) on an internal-only Docker network, no ports published to the host:
+
+```
+docker compose -f scenarios/linux-basic/compose.yaml up -d --build
+rvb health scenarios/linux-basic/manifest.json
+docker compose -f scenarios/linux-basic/compose.yaml down
+```
+
+See [scenarios/linux-basic/README.md](scenarios/linux-basic/README.md) for the weaknesses and the host-access caveat. `make up` and `make down` wrappers come next.
 
 ## Quick start
 
@@ -80,14 +92,15 @@ rvb score examples/sample-events.jsonl -c rules.json
 rvb/scoring.py   event parsing, validation and the scoring rules
 rvb/health.py    manifest loader and service health checker
 rvb/cli.py       the `rvb` command
-scenarios/       scenario manifests (containers come in v0.2)
+scenarios/       scenario packs: manifest, compose file and container builds
 examples/        a sample event log
 tests/           pytest suite
 ```
 
 ## Limitations
 
-- Scoring and health checks only. There are no vulnerable services, emulator or telemetry yet.
+- One scenario pack so far. There is no emulator or telemetry yet.
+- The compose safety tests read the YAML. They do not inspect a running Docker host.
 - Health checks cover TCP connect and HTTP status. They do not test that a service behaves correctly.
 - The event log is trusted input from the range. It is validated for shape, not signed.
 - Scores are a teaching aid, not a measure of real-world security.

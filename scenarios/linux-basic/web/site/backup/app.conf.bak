@@ -1,0 +1,4 @@
+# leftover from last deploy, safe to delete
+db_host=10.77.0.11
+service_user=student
+service_password=student

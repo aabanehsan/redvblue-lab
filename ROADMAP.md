@@ -7,7 +7,7 @@ Checked items are shipped.
 - [x] `rvb score` CLI, tests, CI
 
 ## v0.2: First scenario pack (Linux)
-- [ ] `scenarios/linux-basic`: two weakly configured Linux containers on an internal-only Docker network
+- [x] `scenarios/linux-basic`: two weakly configured Linux containers on an internal-only Docker network
 - [x] Health checker that writes `service_status` events (`rvb health`)
 - [ ] `make up` / `make down` one-command setup, no ports published on the host
 - [ ] Hardening playbook for the blue team

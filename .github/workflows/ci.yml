@@ -20,3 +20,9 @@ jobs:
       - run: pytest -q
       - run: rvb score examples/sample-events.jsonl -v
       - run: python -c "import json,sys;from rvb.health import load_manifest;load_manifest(json.load(open('scenarios/linux-basic/manifest.json')))"
+  scenarios:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose -f scenarios/linux-basic/compose.yaml config -q
+      - run: docker compose -f scenarios/linux-basic/compose.yaml build

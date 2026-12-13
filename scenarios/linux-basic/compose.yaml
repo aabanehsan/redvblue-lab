@@ -1,0 +1,33 @@
+# linux-basic: two deliberately weak containers.
+# INTERNAL LAB USE ONLY. Do not run on a shared or internet-reachable host.
+# The network is internal (no route out) and no ports are published.
+name: rvb-linux-basic
+
+services:
+  web:
+    build: ./web
+    container_name: rvb-web
+    networks:
+      lab:
+        ipv4_address: 10.77.0.10
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"
+
+  ssh:
+    build: ./ssh
+    container_name: rvb-ssh
+    networks:
+      lab:
+        ipv4_address: 10.77.0.11
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"
+
+networks:
+  lab:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.77.0.0/24

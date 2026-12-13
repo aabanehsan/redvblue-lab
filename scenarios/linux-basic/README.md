@@ -1,0 +1,19 @@
+# linux-basic
+
+Two weak Linux containers on an internal-only Docker network. This is the first scenario pack.
+
+> **Warning.** These containers are vulnerable on purpose. Run them only on a machine you control, never on a shared or internet-reachable host. The compose file marks the network `internal: true` and publishes no ports, and a test in CI fails if either changes.
+
+| Service | Address | Weakness | Flag |
+|---|---|---|---|
+| web (nginx) | 10.77.0.10:80 | Directory listing on `/backup/`, leftover config with credentials | none yet |
+| ssh (OpenSSH) | 10.77.0.11:22 | `student` account with a guessable password | `RVB{ssh-weak-password}` in `/home/student/flag.txt` |
+
+The credentials in the backup file are lab values and match the ssh container, so the web finding leads to the ssh one.
+
+```
+docker compose -f scenarios/linux-basic/compose.yaml up -d --build
+docker compose -f scenarios/linux-basic/compose.yaml down
+```
+
+On Linux the host can reach the lab addresses directly, so `rvb health scenarios/linux-basic/manifest.json` works from the host. Docker Desktop on macOS and Windows runs containers in a VM, so those addresses are not reachable from the host there.
