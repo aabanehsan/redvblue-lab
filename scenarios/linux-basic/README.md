@@ -12,8 +12,14 @@ Two weak Linux containers on an internal-only Docker network. This is the first 
 The credentials in the backup file are lab values and match the ssh container, so the web finding leads to the ssh one.
 
 ```
-docker compose -f scenarios/linux-basic/compose.yaml up -d --build
-docker compose -f scenarios/linux-basic/compose.yaml down
+make up        # build and start, internal network only
+make health    # probe the services, prints service_status events
+make status    # docker compose ps
+make logs      # last 100 log lines
+make down      # stop and remove
+make reset     # wipe and rebuild from scratch
 ```
+
+`make` defaults to this pack. Pass `SCENARIO=<name>` once more packs exist. The raw compose commands still work: `docker compose -f scenarios/linux-basic/compose.yaml up -d --build`.
 
 On Linux the host can reach the lab addresses directly, so `rvb health scenarios/linux-basic/manifest.json` works from the host. Docker Desktop on macOS and Windows runs containers in a VM, so those addresses are not reachable from the host there.

@@ -4,6 +4,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 ### Added
+- `Makefile` with `up`, `down`, `reset`, `status`, `health` and `logs` targets, `SCENARIO=` selects the pack, unknown names are rejected
+- Tests that keep the Makefile from publishing ports or using host networking
 - `rvb health`: probes the services in a scenario manifest over TCP or HTTP and prints `service_status` events that `rvb score` reads
 - The checker refuses any host that resolves to a public address
 - `scenarios/linux-basic/manifest.json`, the service list for the first scenario pack 

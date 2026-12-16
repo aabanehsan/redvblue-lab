@@ -9,7 +9,7 @@ Checked items are shipped.
 ## v0.2: First scenario pack (Linux)
 - [x] `scenarios/linux-basic`: two weakly configured Linux containers on an internal-only Docker network
 - [x] Health checker that writes `service_status` events (`rvb health`)
-- [ ] `make up` / `make down` one-command setup, no ports published on the host
+- [x] `make up` / `make down` one-command setup, no ports published on the host
 - [ ] Hardening playbook for the blue team
 
 ## v0.3: Adversary emulation
