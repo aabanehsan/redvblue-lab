@@ -66,7 +66,7 @@ rvb health scenarios/linux-basic/manifest.json
 docker compose -f scenarios/linux-basic/compose.yaml down
 ```
 
-See [scenarios/linux-basic/README.md](scenarios/linux-basic/README.md) for the weaknesses and the host-access caveat. `make up` and `make down` wrappers come next.
+See [scenarios/linux-basic/README.md](scenarios/linux-basic/README.md) for the weaknesses and the host-access caveat. `make up`, `make down`, `make reset`, `make status`, `make health` and `make logs` wrap the compose commands. The blue team's fixes are in [scenarios/linux-basic/HARDENING.md](scenarios/linux-basic/HARDENING.md).
 
 ## Quick start
 

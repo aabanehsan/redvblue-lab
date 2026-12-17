@@ -4,6 +4,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 ### Added
+- `scenarios/linux-basic/HARDENING.md`: blue team playbook with four findings, a fix and a check for each, and the ATT&CK technique each fix blocks
+- Tests that keep every pack's playbook in step with its manifest, with a verify step per finding and no references to missing files
 - `Makefile` with `up`, `down`, `reset`, `status`, `health` and `logs` targets, `SCENARIO=` selects the pack, unknown names are rejected
 - Tests that keep the Makefile from publishing ports or using host networking
 - `rvb health`: probes the services in a scenario manifest over TCP or HTTP and prints `service_status` events that `rvb score` reads

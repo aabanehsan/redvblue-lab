@@ -10,7 +10,7 @@ Checked items are shipped.
 - [x] `scenarios/linux-basic`: two weakly configured Linux containers on an internal-only Docker network
 - [x] Health checker that writes `service_status` events (`rvb health`)
 - [x] `make up` / `make down` one-command setup, no ports published on the host
-- [ ] Hardening playbook for the blue team
+- [x] Hardening playbook for the blue team (`scenarios/linux-basic/HARDENING.md`)
 
 ## v0.3: Adversary emulation
 - [ ] Benign emulator that runs scripted steps, tagged with ATT&CK technique IDs, and writes `attack_step` events

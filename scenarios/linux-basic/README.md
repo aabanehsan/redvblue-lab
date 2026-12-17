@@ -23,3 +23,7 @@ make reset     # wipe and rebuild from scratch
 `make` defaults to this pack. Pass `SCENARIO=<name>` once more packs exist. The raw compose commands still work: `docker compose -f scenarios/linux-basic/compose.yaml up -d --build`.
 
 On Linux the host can reach the lab addresses directly, so `rvb health scenarios/linux-basic/manifest.json` works from the host. Docker Desktop on macOS and Windows runs containers in a VM, so those addresses are not reachable from the host there.
+
+## For the blue team
+
+[HARDENING.md](HARDENING.md) lists each finding with the fix, a command to check it and the ATT&CK technique it blocks. Red team: don't read it before the round.
