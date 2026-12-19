@@ -1,0 +1,11 @@
+{
+  "name": "linux-basic recon and credential discovery",
+  "steps": [
+    {"id": "e1", "technique": "T1046", "target": "ssh", "action": "tcp_banner",
+     "name": "Read the SSH banner", "expect_contains": "SSH-2.0"},
+    {"id": "e2", "technique": "T1083", "target": "web", "action": "http_get",
+     "name": "List the /backup/ directory", "path": "/backup/", "expect_contains": "app.conf.bak"},
+    {"id": "e3", "technique": "T1552.001", "target": "web", "action": "http_get",
+     "name": "Read the leftover config file", "path": "/backup/app.conf.bak", "expect_contains": "service_password"}
+  ]
+}

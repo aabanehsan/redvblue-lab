@@ -13,8 +13,10 @@ Checked items are shipped.
 - [x] Hardening playbook for the blue team (`scenarios/linux-basic/HARDENING.md`)
 
 ## v0.3: Adversary emulation
-- [ ] Benign emulator that runs scripted steps, tagged with ATT&CK technique IDs, and writes `attack_step` events
-- [ ] Steps limited to the lab network and refuse any target outside it
+- [x] Benign emulator that runs scripted steps, tagged with ATT&CK technique IDs, and writes `attack_step` events (`rvb emulate`)
+- [x] Steps limited to the lab network and refuse any target outside it
+- [ ] More step types (SSH login attempts with the lab credential, flag capture)
+- [ ] Tag release v0.3
 
 ## v0.4: Blue team telemetry
 - [ ] Elastic stack (Elasticsearch, Kibana, Filebeat) in a compose profile

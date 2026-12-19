@@ -4,6 +4,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 ### Added
+- `rvb emulate`: runs a playbook of read-only, ATT&CK-tagged steps (HTTP GET, TCP banner read) against the services in a manifest and prints `attack_step` events that `rvb score` reads
+- Playbooks name services, not hosts, and reject `host` and `port` keys; every target must resolve to a private address or the run stops before the first step
+- `scenarios/linux-basic/playbook.json`: banner read (T1046), directory listing (T1083) and leftover config read (T1552.001), matching the SSH service and findings W1 and W2 in the hardening playbook
 - `scenarios/linux-basic/HARDENING.md`: blue team playbook with four findings, a fix and a check for each, and the ATT&CK technique each fix blocks
 - Tests that keep every pack's playbook in step with its manifest, with a verify step per finding and no references to missing files
 - `Makefile` with `up`, `down`, `reset`, `status`, `health` and `logs` targets, `SCENARIO=` selects the pack, unknown names are rejected

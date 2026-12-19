@@ -7,7 +7,7 @@
 
 An open-source red vs blue cyber range, built in the open. The goal is a lab you can bring up with one command: vulnerable services on isolated networks, a benign adversary emulator mapped to MITRE ATT&CK, blue team telemetry, and a scoreboard.
 
-**Where it is today:** the scoring engine. It reads an event log from an exercise and scores both teams. Scenario packs, the emulator and the telemetry stack come next (see [ROADMAP.md](ROADMAP.md)). Nothing else is claimed here until it exists.
+**Where it is today:** a scoring engine, one Linux scenario pack with a health checker and a hardening playbook, and a first benign emulator. The telemetry stack and scoreboard come next (see [ROADMAP.md](ROADMAP.md)). Nothing else is claimed here until it exists.
 
 ```
 $ rvb score examples/sample-events.jsonl
@@ -68,6 +68,17 @@ docker compose -f scenarios/linux-basic/compose.yaml down
 
 See [scenarios/linux-basic/README.md](scenarios/linux-basic/README.md) for the weaknesses and the host-access caveat. `make up`, `make down`, `make reset`, `make status`, `make health` and `make logs` wrap the compose commands. The blue team's fixes are in [scenarios/linux-basic/HARDENING.md](scenarios/linux-basic/HARDENING.md).
 
+## Emulator
+
+`rvb emulate` plays a short, scripted "attacker" against the lab and prints `attack_step` events, so the blue team has something real to detect. Steps are read-only: an HTTP GET or a TCP banner read, each tagged with an ATT&CK technique. It does not guess passwords, exploit anything or write to a target.
+
+```
+rvb emulate scenarios/linux-basic/manifest.json scenarios/linux-basic/playbook.json -o events.jsonl
+rvb score events.jsonl -v
+```
+
+A playbook names services from the manifest, never hosts, and the emulator refuses any target that resolves to a public address.
+
 ## Quick start
 
 ```
@@ -91,6 +102,7 @@ rvb score examples/sample-events.jsonl -c rules.json
 ```
 rvb/scoring.py   event parsing, validation and the scoring rules
 rvb/health.py    manifest loader and service health checker
+rvb/emulate.py   playbook loader and the benign adversary emulator
 rvb/cli.py       the `rvb` command
 scenarios/       scenario packs: manifest, compose file and container builds
 examples/        a sample event log
@@ -99,7 +111,7 @@ tests/           pytest suite
 
 ## Limitations
 
-- One scenario pack so far. There is no emulator or telemetry yet.
+- One scenario pack so far. The emulator has two step types and no telemetry stack yet.
 - The compose safety tests read the YAML. They do not inspect a running Docker host.
 - Health checks cover TCP connect and HTTP status. They do not test that a service behaves correctly.
 - The event log is trusted input from the range. It is validated for shape, not signed.

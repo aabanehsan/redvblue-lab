@@ -7,6 +7,7 @@ import json
 import sys
 
 from . import __version__
+from .emulate import emulate, load_playbook
 from .health import dump_events, load_manifest, watch
 from .scoring import EventError, ScoreConfig, parse_events, score
 
@@ -25,6 +26,11 @@ def build_parser() -> argparse.ArgumentParser:
     h.add_argument("-n", "--count", type=int, default=1, help="number of check rounds (default 1)")
     h.add_argument("-i", "--interval", type=float, default=10.0, help="seconds between rounds")
     h.add_argument("-o", "--out", help="append events to this file instead of stdout")
+    e = sub.add_parser("emulate", help="run a benign, scripted playbook against the lab and print attack_step events")
+    e.add_argument("manifest", help="scenario manifest (JSON)")
+    e.add_argument("playbook", help="playbook of ATT&CK-tagged steps (JSON)")
+    e.add_argument("-d", "--delay", type=float, default=0.0, help="seconds between steps (default 0)")
+    e.add_argument("-o", "--out", help="append events to this file instead of stdout")
     return p
 
 
@@ -59,10 +65,32 @@ def run_health(args) -> int:
     return 0
 
 
+def run_emulate(args) -> int:
+    try:
+        if args.delay < 0:
+            raise EventError("--delay cannot be negative")
+        with open(args.manifest, encoding="utf-8") as fh:
+            services = load_manifest(json.load(fh))
+        with open(args.playbook, encoding="utf-8") as fh:
+            steps = load_playbook(json.load(fh), services)
+        text = dump_events(emulate(steps, services, args.delay))
+        if args.out:
+            with open(args.out, "a", encoding="utf-8") as fh:
+                fh.write(text)
+        else:
+            print(text, end="")
+    except (EventError, OSError, json.JSONDecodeError) as exc:
+        print(f"rvb: error: {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.cmd == "health":
         return run_health(args)
+    if args.cmd == "emulate":
+        return run_emulate(args)
     try:
         cfg = ScoreConfig()
         if args.config:
