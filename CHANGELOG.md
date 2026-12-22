@@ -4,6 +4,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 ### Added
+- `http_flag` step type: reads a page, matches `RVB{...}` and prints a `flag` event next to the `attack_step`, so flag captures score without hand-written events
+- `scenarios/linux-basic`: web flag `RVB{web-backup-exposed}` in the leftover config, and playbook step e4 (T1005) that captures it
 - `rvb emulate`: runs a playbook of read-only, ATT&CK-tagged steps (HTTP GET, TCP banner read) against the services in a manifest and prints `attack_step` events that `rvb score` reads
 - Playbooks name services, not hosts, and reject `host` and `port` keys; every target must resolve to a private address or the run stops before the first step
 - `scenarios/linux-basic/playbook.json`: banner read (T1046), directory listing (T1083) and leftover config read (T1552.001), matching the SSH service and findings W1 and W2 in the hardening playbook

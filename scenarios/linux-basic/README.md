@@ -6,7 +6,7 @@ Two weak Linux containers on an internal-only Docker network. This is the first 
 
 | Service | Address | Weakness | Flag |
 |---|---|---|---|
-| web (nginx) | 10.77.0.10:80 | Directory listing on `/backup/`, leftover config with credentials | none yet |
+| web (nginx) | 10.77.0.10:80 | Directory listing on `/backup/`, leftover config with credentials | `RVB{web-backup-exposed}` in `/backup/app.conf.bak` |
 | ssh (OpenSSH) | 10.77.0.11:22 | `student` account with a guessable password | `RVB{ssh-weak-password}` in `/home/student/flag.txt` |
 
 The credentials in the backup file are lab values and match the ssh container, so the web finding leads to the ssh one.

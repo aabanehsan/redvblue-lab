@@ -70,7 +70,7 @@ See [scenarios/linux-basic/README.md](scenarios/linux-basic/README.md) for the w
 
 ## Emulator
 
-`rvb emulate` plays a short, scripted "attacker" against the lab and prints `attack_step` events, so the blue team has something real to detect. Steps are read-only: an HTTP GET or a TCP banner read, each tagged with an ATT&CK technique. It does not guess passwords, exploit anything or write to a target.
+`rvb emulate` plays a short, scripted "attacker" against the lab and prints `attack_step` events, so the blue team has something real to detect. Steps are read-only: an HTTP GET, an HTTP GET that reads a flag (`http_flag`, which also prints a `flag` event for `rvb score`), or a TCP banner read, each tagged with an ATT&CK technique. It does not guess passwords, exploit anything or write to a target.
 
 ```
 rvb emulate scenarios/linux-basic/manifest.json scenarios/linux-basic/playbook.json -o events.jsonl
@@ -111,7 +111,7 @@ tests/           pytest suite
 
 ## Limitations
 
-- One scenario pack so far. The emulator has two step types and no telemetry stack yet.
+- One scenario pack so far. The emulator has three step types (HTTP GET, HTTP flag read, TCP banner) and no telemetry stack yet.
 - The compose safety tests read the YAML. They do not inspect a running Docker host.
 - Health checks cover TCP connect and HTTP status. They do not test that a service behaves correctly.
 - The event log is trusted input from the range. It is validated for shape, not signed.

@@ -3,7 +3,8 @@
 Runs a playbook of scripted steps against the services named in a scenario
 manifest and writes `attack_step` events that `rvb score` understands.
 
-Every step is a read-only probe: an HTTP GET or a TCP banner read. Nothing is
+Every step is a read-only probe: an HTTP GET, an HTTP GET that reads a flag,
+or a TCP banner read. Nothing is
 guessed, uploaded, exploited or written. The point is to produce realistic
 telemetry for the blue team to detect, tagged with MITRE ATT&CK technique IDs.
 
@@ -27,9 +28,11 @@ from typing import Callable, Iterator
 from .health import Service, resolve_internal
 from .scoring import EventError
 
-ACTIONS = {"http_get", "tcp_banner"}
+ACTIONS = {"http_get", "http_flag", "tcp_banner"}
+FLAG_RE = re.compile(r"RVB\{[A-Za-z0-9_-]{1,64}\}")
 TECHNIQUE_RE = re.compile(r"^T\d{4}(\.\d{3})?$")
 MAX_BODY = 64 * 1024
+HTTP_ACTIONS = {"http_get", "http_flag"}
 
 
 @dataclass
@@ -73,23 +76,27 @@ def load_playbook(data: dict, services: list[Service]) -> list[Step]:
         svc = by_name.get(st.target)
         if svc is None:
             raise EventError(f"step {st.id!r}: target {st.target!r} is not in the manifest")
-        if st.action == "http_get" and svc.type != "http":
-            raise EventError(f"step {st.id!r}: http_get needs an http service")
-        if st.action == "http_get" and not st.path.startswith("/"):
+        if st.action in HTTP_ACTIONS and svc.type != "http":
+            raise EventError(f"step {st.id!r}: {st.action} needs an http service")
+        if st.action in HTTP_ACTIONS and not st.path.startswith("/"):
             raise EventError(f"step {st.id!r}: path must start with '/'")
         steps.append(st)
     return steps
 
 
-def _http_get(st: Step, svc: Service, addr: str) -> bool:
+def _http_fetch(st: Step, svc: Service, addr: str) -> tuple[bool, str]:
     conn = http.client.HTTPConnection(addr, svc.port, timeout=st.timeout)
     try:
         conn.request("GET", st.path, headers={"Host": svc.host, "User-Agent": "rvb-emulator/0.3"})
         resp = conn.getresponse()
         body = resp.read(MAX_BODY).decode("utf-8", "replace")
-        return resp.status == st.expect_status and st.expect_contains in body
+        return resp.status == st.expect_status and st.expect_contains in body, body
     finally:
         conn.close()
+
+
+def _http_get(st: Step, svc: Service, addr: str) -> bool:
+    return _http_fetch(st, svc, addr)[0]
 
 
 def _tcp_banner(st: Step, svc: Service, addr: str) -> bool:
@@ -99,14 +106,19 @@ def _tcp_banner(st: Step, svc: Service, addr: str) -> bool:
     return st.expect_contains in banner
 
 
-def run_step(st: Step, svc: Service) -> bool:
-    """Run one step. Raises EventError if the target is not an internal address."""
+def run_step(st: Step, svc: Service) -> tuple[bool, str | None]:
+    """Run one step and return (success, flag). Raises EventError if the target is not internal."""
     addr = resolve_internal(svc.host)
     try:
-        fn = _http_get if st.action == "http_get" else _tcp_banner
-        return fn(st, svc, addr)
+        if st.action == "tcp_banner":
+            return _tcp_banner(st, svc, addr), None
+        ok, body = _http_fetch(st, svc, addr)
+        if st.action == "http_flag":
+            m = FLAG_RE.search(body)
+            return ok and m is not None, (m.group(0) if m and ok else None)
+        return ok, None
     except (OSError, http.client.HTTPException):
-        return False
+        return False, None
 
 
 def emulate(
@@ -123,9 +135,10 @@ def emulate(
     for n, st in enumerate(steps):
         if n and delay:
             sleep(delay)
-        ok = run_step(st, by_name[st.target])
+        ok, flag = run_step(st, by_name[st.target])
+        ts = round(time.monotonic() - start, 1)
         ev = {
-            "ts": round(time.monotonic() - start, 1),
+            "ts": ts,
             "type": "attack_step",
             "id": st.id,
             "technique": st.technique,
@@ -135,3 +148,5 @@ def emulate(
         if st.name:
             ev["name"] = st.name
         yield ev
+        if flag:
+            yield {"ts": ts, "type": "flag", "flag_id": flag, "step": st.id}

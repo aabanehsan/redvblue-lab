@@ -12,7 +12,7 @@ from rvb.health import load_manifest
 from rvb.scoring import EventError, parse_events, score
 
 ROOT = Path(__file__).resolve().parent.parent
-PAGES = {"/backup/": b"<a href=app.conf.bak>app.conf.bak</a>", "/backup/app.conf.bak": b"service_password=x"}
+PAGES = {"/backup/": b"<a href=app.conf.bak>app.conf.bak</a>", "/backup/app.conf.bak": b"service_password=x\n# lab flag: RVB{web-backup-exposed}\n", "/plain": b"nothing here"}
 
 
 class _H(BaseHTTPRequestHandler):
@@ -64,18 +64,19 @@ def manifest(web, ssh, host="127.0.0.1"):
 def test_shipped_playbook_matches_shipped_manifest():
     svcs = load_manifest(json.loads((ROOT / "scenarios/linux-basic/manifest.json").read_text()))
     steps = load_playbook(json.loads((ROOT / "scenarios/linux-basic/playbook.json").read_text()), svcs)
-    assert [s.technique for s in steps] == ["T1046", "T1083", "T1552.001"]
+    assert [s.technique for s in steps] == ["T1046", "T1083", "T1552.001", "T1005"]
 
 
 def test_emulation_produces_scorable_events(web_port, banner_port):
     svcs = load_manifest(manifest(web_port, banner_port))
     pb = json.loads((ROOT / "scenarios/linux-basic/playbook.json").read_text())
     events = list(emulate(load_playbook(pb, svcs), svcs))
-    assert [e["success"] for e in events] == [True, True, True]
-    assert all(e["type"] == "attack_step" for e in events)
+    steps = [e for e in events if e["type"] == "attack_step"]
+    assert [e["success"] for e in steps] == [True, True, True, True]
     res = score(parse_events(json.dumps(e) for e in events))
-    assert res.steps_succeeded == 3
-    assert res.red == 30
+    assert res.steps_succeeded == 4
+    assert res.flags == 1
+    assert res.red == 40 + 50
 
 
 def test_failed_step_is_reported_not_raised(web_port, banner_port):
@@ -125,7 +126,7 @@ def test_delay_is_applied_between_steps(web_port, banner_port):
     pb = json.loads((ROOT / "scenarios/linux-basic/playbook.json").read_text())
     slept = []
     list(emulate(load_playbook(pb, svcs), svcs, delay=2.5, sleep=slept.append))
-    assert slept == [2.5, 2.5]
+    assert slept == [2.5, 2.5, 2.5]
 
 
 def test_cli_writes_events(web_port, banner_port, tmp_path, capsys):
@@ -134,5 +135,35 @@ def test_cli_writes_events(web_port, banner_port, tmp_path, capsys):
     pb = ROOT / "scenarios/linux-basic/playbook.json"
     assert main(["emulate", str(m), str(pb)]) == 0
     lines = capsys.readouterr().out.strip().splitlines()
-    assert len(lines) == 3 and json.loads(lines[0])["technique"] == "T1046"
+    assert len(lines) == 5 and json.loads(lines[0])["technique"] == "T1046"
     assert main(["emulate", str(m), str(tmp_path / "nope.json")]) == 2
+
+
+def test_flag_step_emits_flag_event(web_port, banner_port):
+    svcs = load_manifest(manifest(web_port, banner_port))
+    pb = {"steps": [{"id": "f", "technique": "T1005", "target": "web", "action": "http_flag", "path": "/backup/app.conf.bak"}]}
+    events = list(emulate(load_playbook(pb, svcs), svcs))
+    assert [e["type"] for e in events] == ["attack_step", "flag"]
+    assert events[1]["flag_id"] == "RVB{web-backup-exposed}"
+    assert events[1]["step"] == "f"
+
+
+def test_flag_step_without_a_flag_fails_quietly(web_port, banner_port):
+    svcs = load_manifest(manifest(web_port, banner_port))
+    pb = {"steps": [{"id": "f", "technique": "T1005", "target": "web", "action": "http_flag", "path": "/plain"}]}
+    events = list(emulate(load_playbook(pb, svcs), svcs))
+    assert len(events) == 1 and events[0]["success"] is False
+
+
+def test_flag_step_needs_http_service():
+    svcs = load_manifest(manifest(80, 22))
+    pb = {"steps": [{"id": "f", "technique": "T1005", "target": "ssh", "action": "http_flag"}]}
+    with pytest.raises(EventError, match="http_flag needs an http service"):
+        load_playbook(pb, svcs)
+
+
+def test_flag_step_on_public_target_is_refused():
+    svcs = load_manifest(manifest(80, 22, host="8.8.8.8"))
+    pb = {"steps": [{"id": "f", "technique": "T1005", "target": "web", "action": "http_flag"}]}
+    with pytest.raises(EventError, match="not a private address"):
+        list(emulate(load_playbook(pb, svcs), svcs))

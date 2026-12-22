@@ -6,6 +6,8 @@
     {"id": "e2", "technique": "T1083", "target": "web", "action": "http_get",
      "name": "List the /backup/ directory", "path": "/backup/", "expect_contains": "app.conf.bak"},
     {"id": "e3", "technique": "T1552.001", "target": "web", "action": "http_get",
-     "name": "Read the leftover config file", "path": "/backup/app.conf.bak", "expect_contains": "service_password"}
+     "name": "Read the leftover config file", "path": "/backup/app.conf.bak", "expect_contains": "service_password"},
+    {"id": "e4", "technique": "T1005", "target": "web", "action": "http_flag",
+     "name": "Capture the flag left in the config file", "path": "/backup/app.conf.bak"}
   ]
 }

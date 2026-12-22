@@ -2,3 +2,4 @@
 db_host=10.77.0.11
 service_user=student
 service_password=student
+# lab flag: RVB{web-backup-exposed}

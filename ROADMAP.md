@@ -15,7 +15,8 @@ Checked items are shipped.
 ## v0.3: Adversary emulation
 - [x] Benign emulator that runs scripted steps, tagged with ATT&CK technique IDs, and writes `attack_step` events (`rvb emulate`)
 - [x] Steps limited to the lab network and refuse any target outside it
-- [ ] More step types (SSH login attempts with the lab credential, flag capture)
+- [x] Flag capture step (`http_flag`)
+- [ ] SSH login step with the lab credential
 - [ ] Tag release v0.3
 
 ## v0.4: Blue team telemetry
