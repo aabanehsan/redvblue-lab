@@ -4,6 +4,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 ### Added
+- `ssh_login` step type: one password login with the credential named in the step, then disconnect; no command, no channel, no credential lists; refuses non-private targets like every other step; needs the optional `paramiko` package (`redvblue-lab[ssh]`)
+- `scenarios/linux-basic/playbook.json`: step e5 (T1078) logs in as the lab user with the password exposed by the leftover config
+- Tests against an in-process SSH server for success, wrong password and closed port, plus validation and single-attempt checks
 - `http_flag` step type: reads a page, matches `RVB{...}` and prints a `flag` event next to the `attack_step`, so flag captures score without hand-written events
 - `scenarios/linux-basic`: web flag `RVB{web-backup-exposed}` in the leftover config, and playbook step e4 (T1005) that captures it
 - `rvb emulate`: runs a playbook of read-only, ATT&CK-tagged steps (HTTP GET, TCP banner read) against the services in a manifest and prints `attack_step` events that `rvb score` reads

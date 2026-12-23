@@ -7,7 +7,7 @@
 
 An open-source red vs blue cyber range, built in the open. The goal is a lab you can bring up with one command: vulnerable services on isolated networks, a benign adversary emulator mapped to MITRE ATT&CK, blue team telemetry, and a scoreboard.
 
-**Where it is today:** a scoring engine, one Linux scenario pack with a health checker and a hardening playbook, and a first benign emulator. The telemetry stack and scoreboard come next (see [ROADMAP.md](ROADMAP.md)). Nothing else is claimed here until it exists.
+**Where it is today:** a scoring engine, one Linux scenario pack with a health checker and a hardening playbook, and a benign emulator. The telemetry stack and scoreboard come next (see [ROADMAP.md](ROADMAP.md)). Nothing else is claimed here until it exists.
 
 ```
 $ rvb score examples/sample-events.jsonl
@@ -70,7 +70,7 @@ See [scenarios/linux-basic/README.md](scenarios/linux-basic/README.md) for the w
 
 ## Emulator
 
-`rvb emulate` plays a short, scripted "attacker" against the lab and prints `attack_step` events, so the blue team has something real to detect. Steps are read-only: an HTTP GET, an HTTP GET that reads a flag (`http_flag`, which also prints a `flag` event for `rvb score`), or a TCP banner read, each tagged with an ATT&CK technique. It does not guess passwords, exploit anything or write to a target.
+`rvb emulate` plays a short, scripted "attacker" against the lab and prints `attack_step` events, so the blue team has something real to detect. Steps are read-only: an HTTP GET, an HTTP GET that reads a flag (`http_flag`, which also prints a `flag` event for `rvb score`), a TCP banner read, or one SSH login (`ssh_login`), each tagged with an ATT&CK technique. It does not guess passwords, exploit anything or write to a target.
 
 ```
 rvb emulate scenarios/linux-basic/manifest.json scenarios/linux-basic/playbook.json -o events.jsonl
@@ -78,6 +78,8 @@ rvb score events.jsonl -v
 ```
 
 A playbook names services from the manifest, never hosts, and the emulator refuses any target that resolves to a public address.
+
+`ssh_login` makes exactly one password attempt with the lab credential written in the step (`username`, `password`), then disconnects. It runs no command and opens no channel, and a step takes one credential, never a list. It needs the optional `paramiko` package: `pip install -e ".[ssh]"` (already part of `[dev]`). In `linux-basic` the credential is the one the leftover config file exposes, so step e5 (T1078) follows e3 and the blue team can see the login in the SSH container's log.
 
 ## Quick start
 
@@ -111,7 +113,7 @@ tests/           pytest suite
 
 ## Limitations
 
-- One scenario pack so far. The emulator has three step types (HTTP GET, HTTP flag read, TCP banner) and no telemetry stack yet.
+- One scenario pack so far. The emulator has four step types (HTTP GET, HTTP flag read, TCP banner, SSH login) and no telemetry stack yet. The SSH login is checked against an in-process test server, not a running `linux-basic` container.
 - The compose safety tests read the YAML. They do not inspect a running Docker host.
 - Health checks cover TCP connect and HTTP status. They do not test that a service behaves correctly.
 - The event log is trusted input from the range. It is validated for shape, not signed.

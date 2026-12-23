@@ -16,7 +16,7 @@ Checked items are shipped.
 - [x] Benign emulator that runs scripted steps, tagged with ATT&CK technique IDs, and writes `attack_step` events (`rvb emulate`)
 - [x] Steps limited to the lab network and refuse any target outside it
 - [x] Flag capture step (`http_flag`)
-- [ ] SSH login step with the lab credential
+- [x] SSH login step with the lab credential
 - [ ] Tag release v0.3
 
 ## v0.4: Blue team telemetry
