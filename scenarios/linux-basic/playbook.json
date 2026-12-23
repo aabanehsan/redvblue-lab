@@ -8,6 +8,8 @@
     {"id": "e3", "technique": "T1552.001", "target": "web", "action": "http_get",
      "name": "Read the leftover config file", "path": "/backup/app.conf.bak", "expect_contains": "service_password"},
     {"id": "e4", "technique": "T1005", "target": "web", "action": "http_flag",
-     "name": "Capture the flag left in the config file", "path": "/backup/app.conf.bak"}
+     "name": "Capture the flag left in the config file", "path": "/backup/app.conf.bak"},
+    {"id": "e5", "technique": "T1078", "target": "ssh", "action": "ssh_login",
+     "name": "Log in over SSH with the lab credential from the config file", "username": "student", "password": "student"}
   ]
 }

@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from rvb.cli import main
+from rvb import emulate as emulate_mod
 from rvb.emulate import emulate, load_playbook
 from rvb.health import load_manifest
 from rvb.scoring import EventError, parse_events, score
@@ -54,6 +55,19 @@ def banner_port():
     srv.close()
 
 
+@pytest.fixture()
+def fake_ssh(monkeypatch):
+    """Stand in for the SSH login so full-playbook tests need no SSH server."""
+    calls = []
+
+    def login(st, svc, addr):
+        calls.append((st.username, svc.port, addr))
+        return True
+
+    monkeypatch.setattr(emulate_mod, "_ssh_login", login)
+    return calls
+
+
 def manifest(web, ssh, host="127.0.0.1"):
     return {"services": [
         {"name": "web", "type": "http", "host": host, "port": web},
@@ -64,19 +78,19 @@ def manifest(web, ssh, host="127.0.0.1"):
 def test_shipped_playbook_matches_shipped_manifest():
     svcs = load_manifest(json.loads((ROOT / "scenarios/linux-basic/manifest.json").read_text()))
     steps = load_playbook(json.loads((ROOT / "scenarios/linux-basic/playbook.json").read_text()), svcs)
-    assert [s.technique for s in steps] == ["T1046", "T1083", "T1552.001", "T1005"]
+    assert [s.technique for s in steps] == ["T1046", "T1083", "T1552.001", "T1005", "T1078"]
 
 
-def test_emulation_produces_scorable_events(web_port, banner_port):
+def test_emulation_produces_scorable_events(web_port, banner_port, fake_ssh):
     svcs = load_manifest(manifest(web_port, banner_port))
     pb = json.loads((ROOT / "scenarios/linux-basic/playbook.json").read_text())
     events = list(emulate(load_playbook(pb, svcs), svcs))
     steps = [e for e in events if e["type"] == "attack_step"]
-    assert [e["success"] for e in steps] == [True, True, True, True]
+    assert [e["success"] for e in steps] == [True, True, True, True, True]
     res = score(parse_events(json.dumps(e) for e in events))
-    assert res.steps_succeeded == 4
+    assert res.steps_succeeded == 5
     assert res.flags == 1
-    assert res.red == 40 + 50
+    assert res.red == 50 + 50
 
 
 def test_failed_step_is_reported_not_raised(web_port, banner_port):
@@ -121,21 +135,21 @@ def test_duplicate_ids_rejected():
         load_playbook({"steps": [step, step]}, svcs)
 
 
-def test_delay_is_applied_between_steps(web_port, banner_port):
+def test_delay_is_applied_between_steps(web_port, banner_port, fake_ssh):
     svcs = load_manifest(manifest(web_port, banner_port))
     pb = json.loads((ROOT / "scenarios/linux-basic/playbook.json").read_text())
     slept = []
     list(emulate(load_playbook(pb, svcs), svcs, delay=2.5, sleep=slept.append))
-    assert slept == [2.5, 2.5, 2.5]
+    assert slept == [2.5, 2.5, 2.5, 2.5]
 
 
-def test_cli_writes_events(web_port, banner_port, tmp_path, capsys):
+def test_cli_writes_events(web_port, banner_port, tmp_path, capsys, fake_ssh):
     m = tmp_path / "m.json"
     m.write_text(json.dumps(manifest(web_port, banner_port)))
     pb = ROOT / "scenarios/linux-basic/playbook.json"
     assert main(["emulate", str(m), str(pb)]) == 0
     lines = capsys.readouterr().out.strip().splitlines()
-    assert len(lines) == 5 and json.loads(lines[0])["technique"] == "T1046"
+    assert len(lines) == 6 and json.loads(lines[0])["technique"] == "T1046"
     assert main(["emulate", str(m), str(tmp_path / "nope.json")]) == 2
 
 
@@ -167,3 +181,138 @@ def test_flag_step_on_public_target_is_refused():
     pb = {"steps": [{"id": "f", "technique": "T1005", "target": "web", "action": "http_flag"}]}
     with pytest.raises(EventError, match="not a private address"):
         list(emulate(load_playbook(pb, svcs), svcs))
+
+
+SSH_STEP = {"id": "s", "technique": "T1078", "target": "ssh", "action": "ssh_login", "username": "student", "password": "student"}
+
+
+def _ssh_server(accept_password):
+    paramiko = pytest.importorskip("paramiko")
+
+    class Server(paramiko.ServerInterface):
+        def check_auth_password(self, username, password):
+            ok = (username, password) == ("student", accept_password)
+            return paramiko.AUTH_SUCCESSFUL if ok else paramiko.AUTH_FAILED
+
+        def get_allowed_auths(self, username):
+            return "password"
+
+    key = paramiko.RSAKey.generate(2048)
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    sock.listen(5)
+
+    def serve():
+        while True:
+            try:
+                conn, _ = sock.accept()
+            except OSError:
+                return
+            t = paramiko.Transport(conn)
+            t.add_server_key(key)
+            try:
+                t.start_server(server=Server())
+                t.accept(2)
+            except Exception:
+                pass
+            finally:
+                t.close()
+
+    threading.Thread(target=serve, daemon=True).start()
+    return sock
+
+
+@pytest.fixture()
+def ssh_port():
+    sock = _ssh_server("student")
+    yield sock.getsockname()[1]
+    sock.close()
+
+
+@pytest.fixture()
+def strict_ssh_port():
+    sock = _ssh_server("something-else")
+    yield sock.getsockname()[1]
+    sock.close()
+
+
+def test_ssh_login_succeeds_with_the_lab_credential(web_port, ssh_port):
+    svcs = load_manifest(manifest(web_port, ssh_port))
+    (ev,) = emulate(load_playbook({"steps": [SSH_STEP]}, svcs), svcs)
+    assert ev["type"] == "attack_step" and ev["technique"] == "T1078" and ev["success"] is True
+
+
+def test_ssh_login_with_a_wrong_password_is_a_failed_step(web_port, strict_ssh_port):
+    svcs = load_manifest(manifest(web_port, strict_ssh_port))
+    (ev,) = emulate(load_playbook({"steps": [SSH_STEP]}, svcs), svcs)
+    assert ev["success"] is False
+
+
+def test_ssh_login_against_a_closed_port_fails_quietly(web_port):
+    svcs = load_manifest(manifest(web_port, 1))
+    (ev,) = emulate(load_playbook({"steps": [SSH_STEP]}, svcs), svcs)
+    assert ev["success"] is False
+
+
+def test_ssh_login_makes_one_attempt(web_port, monkeypatch):
+    attempts = []
+
+    class FakeClient:
+        def set_missing_host_key_policy(self, policy):
+            pass
+
+        def connect(self, addr, **kw):
+            attempts.append(kw)
+            raise OSError("refused")
+
+        def close(self):
+            pass
+
+    paramiko = pytest.importorskip("paramiko")
+    monkeypatch.setattr(paramiko, "SSHClient", FakeClient)
+    svcs = load_manifest(manifest(web_port, 22))
+    list(emulate(load_playbook({"steps": [SSH_STEP]}, svcs), svcs))
+    assert len(attempts) == 1
+    assert attempts[0]["look_for_keys"] is False and attempts[0]["allow_agent"] is False
+
+
+def test_ssh_login_on_public_target_is_refused():
+    svcs = load_manifest(manifest(80, 22, host="8.8.8.8"))
+    with pytest.raises(EventError, match="not a private address"):
+        list(emulate(load_playbook({"steps": [SSH_STEP]}, svcs), svcs))
+
+
+@pytest.mark.parametrize("patch,msg", [
+    ({"target": "web"}, "ssh_login needs a tcp service"),
+    ({"username": ""}, "needs a single 'username'"),
+    ({"password": ""}, "needs a single 'password'"),
+    ({"password": ["a", "b"]}, "needs a single 'password'"),
+    ({"password": "x" * 65}, "needs a single 'password'"),
+])
+def test_ssh_login_validation(patch, msg):
+    svcs = load_manifest(manifest(80, 22))
+    with pytest.raises(EventError, match=msg):
+        load_playbook({"steps": [{**SSH_STEP, **patch}]}, svcs)
+
+
+def test_credentials_are_only_for_ssh_login():
+    svcs = load_manifest(manifest(80, 22))
+    step = {"id": "x", "technique": "T1046", "target": "ssh", "action": "tcp_banner", "password": "student"}
+    with pytest.raises(EventError, match="only for ssh_login"):
+        load_playbook({"steps": [step]}, svcs)
+
+
+def test_missing_paramiko_gives_a_clear_error(web_port, monkeypatch):
+    import builtins
+
+    real_import = builtins.__import__
+
+    def no_paramiko(name, *a, **kw):
+        if name == "paramiko":
+            raise ImportError("no paramiko")
+        return real_import(name, *a, **kw)
+
+    monkeypatch.setattr(builtins, "__import__", no_paramiko)
+    svcs = load_manifest(manifest(web_port, 22))
+    with pytest.raises(EventError, match="needs paramiko"):
+        list(emulate(load_playbook({"steps": [SSH_STEP]}, svcs), svcs))

@@ -4,16 +4,21 @@ Runs a playbook of scripted steps against the services named in a scenario
 manifest and writes `attack_step` events that `rvb score` understands.
 
 Every step is a read-only probe: an HTTP GET, an HTTP GET that reads a flag,
-or a TCP banner read. Nothing is
-guessed, uploaded, exploited or written. The point is to produce realistic
-telemetry for the blue team to detect, tagged with MITRE ATT&CK technique IDs.
+a TCP banner read, or one SSH login with the lab credential written in the
+playbook. Nothing is guessed, uploaded, exploited or written. The point is to
+produce realistic telemetry for the blue team to detect, tagged with MITRE
+ATT&CK technique IDs.
 
 Safety:
   * A playbook names services, never hosts. Addresses come from the manifest.
   * Every target must resolve to a private, loopback or link-local address
     (the same check the health checker uses) or the run stops before any
     packet is sent.
-  * Only GET requests and banner reads exist. Bodies are capped at 64 KiB.
+  * Only GET requests, banner reads and single SSH logins exist. Bodies are
+    capped at 64 KiB.
+  * `ssh_login` makes exactly one password attempt with the credential named in
+    the step, then disconnects. It runs no command, opens no channel, and has no
+    way to take a list of passwords. It needs the optional `paramiko` package.
 """
 
 from __future__ import annotations
@@ -28,7 +33,7 @@ from typing import Callable, Iterator
 from .health import Service, resolve_internal
 from .scoring import EventError
 
-ACTIONS = {"http_get", "http_flag", "tcp_banner"}
+ACTIONS = {"http_get", "http_flag", "tcp_banner", "ssh_login"}
 FLAG_RE = re.compile(r"RVB\{[A-Za-z0-9_-]{1,64}\}")
 TECHNIQUE_RE = re.compile(r"^T\d{4}(\.\d{3})?$")
 MAX_BODY = 64 * 1024
@@ -46,6 +51,8 @@ class Step:
     expect_status: int = 200
     expect_contains: str = ""
     timeout: float = 3.0
+    username: str = ""
+    password: str = ""
 
 
 def load_playbook(data: dict, services: list[Service]) -> list[Step]:
@@ -80,6 +87,15 @@ def load_playbook(data: dict, services: list[Service]) -> list[Step]:
             raise EventError(f"step {st.id!r}: {st.action} needs an http service")
         if st.action in HTTP_ACTIONS and not st.path.startswith("/"):
             raise EventError(f"step {st.id!r}: path must start with '/'")
+        if st.action == "ssh_login":
+            if svc.type != "tcp":
+                raise EventError(f"step {st.id!r}: ssh_login needs a tcp service")
+            for field in ("username", "password"):
+                value = getattr(st, field)
+                if not isinstance(value, str) or not value or len(value) > 64:
+                    raise EventError(f"step {st.id!r}: ssh_login needs a single '{field}' string (1 to 64 characters)")
+        elif st.username or st.password:
+            raise EventError(f"step {st.id!r}: username and password are only for ssh_login")
         steps.append(st)
     return steps
 
@@ -106,12 +122,41 @@ def _tcp_banner(st: Step, svc: Service, addr: str) -> bool:
     return st.expect_contains in banner
 
 
+def _ssh_login(st: Step, svc: Service, addr: str) -> bool:
+    """One password login, then disconnect. No command is run and no channel is opened."""
+    try:
+        import paramiko
+    except ImportError as exc:
+        raise EventError("ssh_login needs paramiko: pip install 'redvblue-lab[ssh]'") from exc
+    client = paramiko.SSHClient()
+    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())  # lab host keys are regenerated on every build
+    try:
+        client.connect(
+            addr,
+            port=svc.port,
+            username=st.username,
+            password=st.password,
+            timeout=st.timeout,
+            banner_timeout=st.timeout,
+            auth_timeout=st.timeout,
+            look_for_keys=False,
+            allow_agent=False,
+        )
+        return True
+    except (paramiko.SSHException, OSError):
+        return False
+    finally:
+        client.close()
+
+
 def run_step(st: Step, svc: Service) -> tuple[bool, str | None]:
     """Run one step and return (success, flag). Raises EventError if the target is not internal."""
     addr = resolve_internal(svc.host)
     try:
         if st.action == "tcp_banner":
             return _tcp_banner(st, svc, addr), None
+        if st.action == "ssh_login":
+            return _ssh_login(st, svc, addr), None
         ok, body = _http_fetch(st, svc, addr)
         if st.action == "http_flag":
             m = FLAG_RE.search(body)
