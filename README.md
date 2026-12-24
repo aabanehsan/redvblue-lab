@@ -7,7 +7,7 @@
 
 An open-source red vs blue cyber range, built in the open. The goal is a lab you can bring up with one command: vulnerable services on isolated networks, a benign adversary emulator mapped to MITRE ATT&CK, blue team telemetry, and a scoreboard.
 
-**Where it is today:** a scoring engine, one Linux scenario pack with a health checker and a hardening playbook, and a benign emulator. The telemetry stack and scoreboard come next (see [ROADMAP.md](ROADMAP.md)). Nothing else is claimed here until it exists.
+**Where it is today:** a scoring engine, one Linux scenario pack with a health checker and a hardening playbook, and a benign emulator and a first log detector. The telemetry stack and scoreboard come next (see [ROADMAP.md](ROADMAP.md)). Nothing else is claimed here until it exists.
 
 ```
 $ rvb score examples/sample-events.jsonl
@@ -80,6 +80,17 @@ rvb score events.jsonl -v
 A playbook names services from the manifest, never hosts, and the emulator refuses any target that resolves to a public address.
 
 `ssh_login` makes exactly one password attempt with the lab credential written in the step (`username`, `password`), then disconnects. It runs no command and opens no channel, and a step takes one credential, never a list. It needs the optional `paramiko` package: `pip install -e ".[ssh]"` (already part of `[dev]`). In `linux-basic` the credential is the one the leftover config file exposes, so step e5 (T1078) follows e3 and the blue team can see the login in the SSH container's log.
+
+## Detections
+
+`rvb detect` runs detection rules over an nginx access log and prints `detection` events, linked to the `attack_step` events the red team produced. It only reads files. A rule names an ATT&CK technique and the service it watches, plus a match on method, status, path or user agent. A rule hit earns the blue team credit only when an attack step with the same technique and target exists, so a stray request is not scored as a false positive.
+
+```
+rvb detect scenarios/linux-basic/detections.json access.log events.jsonl --round-start 2026-12-23T19:00:00Z -o events.jsonl
+rvb score events.jsonl -v
+```
+
+`--round-start` turns log times into round seconds (epoch seconds, or ISO 8601 with an offset). Steps with no matching hit are listed on stderr. The starter rules for `linux-basic` cover the web steps (T1083, T1552.001, T1005). The SSH steps have no rule yet because they need the sshd log, which comes with the Elastic telemetry in v0.4.
 
 ## Quick start
 

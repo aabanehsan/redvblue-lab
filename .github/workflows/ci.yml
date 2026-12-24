@@ -20,6 +20,7 @@ jobs:
       - run: pytest -q
       - run: rvb score examples/sample-events.jsonl -v
       - run: python -c "import json;from rvb.emulate import load_playbook;from rvb.health import load_manifest;load_playbook(json.load(open('scenarios/linux-basic/playbook.json')), load_manifest(json.load(open('scenarios/linux-basic/manifest.json'))))"
+      - run: python -c "import json;from rvb.detect import load_rules;load_rules(json.load(open('scenarios/linux-basic/detections.json')))"
       - run: python -c "import json,sys;from rvb.health import load_manifest;load_manifest(json.load(open('scenarios/linux-basic/manifest.json')))"
   scenarios:
     runs-on: ubuntu-latest

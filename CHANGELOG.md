@@ -4,6 +4,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 ### Added
+- `rvb detect`: runs JSON detection rules over an nginx access log and prints `detection` events linked to `attack_step` events by technique and target; one log line detects one step, unmatched hits are counted on stderr and never scored
+- `scenarios/linux-basic/detections.json`: starter rules for the web steps (T1083, T1552.001, T1005)
+- Tests for log parsing, rule validation, step linking, scoring and the CLI, plus a check that shipped rules match the playbook and manifest
 - `ssh_login` step type: one password login with the credential named in the step, then disconnect; no command, no channel, no credential lists; refuses non-private targets like every other step; needs the optional `paramiko` package (`redvblue-lab[ssh]`)
 - `scenarios/linux-basic/playbook.json`: step e5 (T1078) logs in as the lab user with the password exposed by the leftover config
 - Tests against an in-process SSH server for success, wrong password and closed port, plus validation and single-attempt checks

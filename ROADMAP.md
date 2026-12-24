@@ -21,8 +21,9 @@ Checked items are shipped.
 
 ## v0.4: Blue team telemetry
 - [ ] Elastic stack (Elasticsearch, Kibana, Filebeat) in a compose profile
-- [ ] Starter detections for each emulated technique
-- [ ] Detections write `detection` events automatically
+- [x] Log detector (`rvb detect`) with starter rules for the web steps
+- [ ] sshd log rules for the SSH steps (T1046, T1078)
+- [ ] Detections write `detection` events automatically from the Elastic stack
 
 ## v0.5: Scoreboard
 - [ ] Live web scoreboard
