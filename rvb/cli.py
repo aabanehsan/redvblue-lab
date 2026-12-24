@@ -7,6 +7,7 @@ import json
 import sys
 
 from . import __version__
+from .detect import detect, load_rules, parse_log, parse_start
 from .emulate import emulate, load_playbook
 from .health import dump_events, load_manifest, watch
 from .scoring import EventError, ScoreConfig, parse_events, score
@@ -31,6 +32,12 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("playbook", help="playbook of ATT&CK-tagged steps (JSON)")
     e.add_argument("-d", "--delay", type=float, default=0.0, help="seconds between steps (default 0)")
     e.add_argument("-o", "--out", help="append events to this file instead of stdout")
+    d = sub.add_parser("detect", help="run detection rules over an nginx access log and print detection events")
+    d.add_argument("rules", help="rule file (JSON)")
+    d.add_argument("log", help="nginx access log (combined format)")
+    d.add_argument("events", help="events.jsonl with the attack_step events to link detections to")
+    d.add_argument("--round-start", required=True, help="when the round began: epoch seconds or ISO 8601 with offset")
+    d.add_argument("-o", "--out", help="append events to this file instead of stdout")
     return p
 
 
@@ -85,12 +92,39 @@ def run_emulate(args) -> int:
     return 0
 
 
+def run_detect(args) -> int:
+    try:
+        start = parse_start(args.round_start)
+        with open(args.rules, encoding="utf-8") as fh:
+            rules = load_rules(json.load(fh))
+        with open(args.events, encoding="utf-8") as fh:
+            steps = [e for e in parse_events(fh) if e["type"] == "attack_step"]
+        with open(args.log, encoding="utf-8", errors="replace") as fh:
+            report = detect(parse_log(fh), rules, steps, start)
+        text = dump_events(report.events)
+        if args.out:
+            with open(args.out, "a", encoding="utf-8") as fh:
+                fh.write(text)
+        else:
+            print(text, end="")
+        if report.undetected:
+            print(f"rvb: no rule hit for steps: {', '.join(report.undetected)}", file=sys.stderr)
+        if report.unlinked_hits:
+            print(f"rvb: {report.unlinked_hits} rule hit(s) matched no attack step", file=sys.stderr)
+    except (EventError, OSError, json.JSONDecodeError) as exc:
+        print(f"rvb: error: {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.cmd == "health":
         return run_health(args)
     if args.cmd == "emulate":
         return run_emulate(args)
+    if args.cmd == "detect":
+        return run_detect(args)
     try:
         cfg = ScoreConfig()
         if args.config:

@@ -1,0 +1,13 @@
+{
+  "rules": [
+    {"id": "web-backup-listing", "technique": "T1083", "target": "web",
+     "description": "Directory listing of the backup folder was served",
+     "match": {"method": ["GET"], "path_equals": "/backup/", "status": [200]}},
+    {"id": "web-backup-file-read", "technique": "T1552.001", "target": "web",
+     "description": "A leftover backup or config file was downloaded",
+     "match": {"method": ["GET"], "path_regex": "^/backup/.+\\.(bak|conf|old|env)$", "status": [200]}},
+    {"id": "web-flag-file-read", "technique": "T1005", "target": "web",
+     "description": "Same leftover file read again to pull data out of it",
+     "match": {"method": ["GET"], "path_equals": "/backup/app.conf.bak", "status": [200]}}
+  ]
+}
