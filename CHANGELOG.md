@@ -4,6 +4,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 ### Added
+- `rvb detect --sshd-log`: reads timestamped sshd output (`docker compose logs --timestamps ssh`) and matches `message_regex` rules, so the SSH steps can be detected too
+- `scenarios/linux-basic/detections.json`: `ssh-preauth-probe` (T1046) and `ssh-password-login` (T1078)
+- Tests for sshd log parsing, rule validation, web and sshd records not cross-matching, and a combined web plus ssh CLI run
 - `rvb detect`: runs JSON detection rules over an nginx access log and prints `detection` events linked to `attack_step` events by technique and target; one log line detects one step, unmatched hits are counted on stderr and never scored
 - `scenarios/linux-basic/detections.json`: starter rules for the web steps (T1083, T1552.001, T1005)
 - Tests for log parsing, rule validation, step linking, scoring and the CLI, plus a check that shipped rules match the playbook and manifest

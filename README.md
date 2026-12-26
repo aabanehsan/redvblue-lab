@@ -7,7 +7,7 @@
 
 An open-source red vs blue cyber range, built in the open. The goal is a lab you can bring up with one command: vulnerable services on isolated networks, a benign adversary emulator mapped to MITRE ATT&CK, blue team telemetry, and a scoreboard.
 
-**Where it is today:** a scoring engine, one Linux scenario pack with a health checker and a hardening playbook, and a benign emulator and a first log detector. The telemetry stack and scoreboard come next (see [ROADMAP.md](ROADMAP.md)). Nothing else is claimed here until it exists.
+**Where it is today:** a scoring engine, one Linux scenario pack with a health checker and a hardening playbook, and a benign emulator and a log detector for the web and SSH steps. The telemetry stack and scoreboard come next (see [ROADMAP.md](ROADMAP.md)). Nothing else is claimed here until it exists.
 
 ```
 $ rvb score examples/sample-events.jsonl
@@ -90,7 +90,16 @@ rvb detect scenarios/linux-basic/detections.json access.log events.jsonl --round
 rvb score events.jsonl -v
 ```
 
-`--round-start` turns log times into round seconds (epoch seconds, or ISO 8601 with an offset). Steps with no matching hit are listed on stderr. The starter rules for `linux-basic` cover the web steps (T1083, T1552.001, T1005). The SSH steps have no rule yet because they need the sshd log, which comes with the Elastic telemetry in v0.4.
+`--round-start` turns log times into round seconds (epoch seconds, or ISO 8601 with an offset). Steps with no matching hit are listed on stderr.
+
+SSH steps are detected from the sshd log. Capture it with timestamps and pass it with `--sshd-log`:
+
+```
+docker compose -f scenarios/linux-basic/compose.yaml logs --timestamps ssh > sshd.log
+rvb detect scenarios/linux-basic/detections.json access.log events.jsonl --sshd-log sshd.log --round-start 2026-12-23T19:00:00Z
+```
+
+An sshd rule uses one key, `message_regex`, matched against the log message, and cannot be mixed with the web keys. The `linux-basic` rules cover all five playbook steps: web (T1083, T1552.001, T1005) and SSH (T1046 for a connection dropped before login, T1078 for an accepted password login). The SSH patterns follow standard OpenSSH log messages and are covered by unit tests on sample lines; they have not yet been checked against a live lab round. Streaming these logs into Elastic is still on the v0.4 list.
 
 ## Quick start
 
