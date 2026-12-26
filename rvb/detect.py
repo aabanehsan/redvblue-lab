@@ -1,6 +1,6 @@
 """Log detector.
 
-Reads an nginx access log and a rule file, and prints `detection` events that
+Reads an nginx access log (and optionally an sshd log) and a rule file, and prints `detection` events that
 `rvb score` understands. Each rule names an ATT&CK technique and the service it
 watches. A rule hit is linked to the `attack_step` event with the same
 technique and target, so the blue team gets credit only for what the red team
@@ -17,6 +17,10 @@ Rule file (JSON):
 `match` keys are all optional and all must hold: `method` (list), `status`
 (list of ints), `path_equals`, `path_prefix`, `path_regex`, `user_agent_regex`.
 A rule needs at least one of the path or user agent keys.
+
+An sshd rule uses a single key instead, `message_regex`, matched against the
+log message (the text after the timestamp). It cannot be mixed with the web
+keys. The sshd log is the output of `docker compose logs --timestamps ssh`.
 """
 
 from __future__ import annotations
@@ -29,8 +33,13 @@ from typing import Iterable, Iterator
 from .scoring import EventError
 
 TECHNIQUE = re.compile(r"^T\d{4}(\.\d{3})?$")
-MATCH_KEYS = {"method", "status", "path_equals", "path_prefix", "path_regex", "user_agent_regex"}
+WEB_KEYS = {"method", "status", "path_equals", "path_prefix", "path_regex", "user_agent_regex"}
+MATCH_KEYS = WEB_KEYS | {"message_regex"}
 NEEDS_ONE_OF = {"path_equals", "path_prefix", "path_regex", "user_agent_regex"}
+# ssh-1  | 2026-12-23T19:00:05.123456789Z Accepted password for student from 10.77.0.1 port 41234 ssh2
+SSHD_LINE = re.compile(
+    r"^(?:\S+\s+\|\s+)?(?P<ts>\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d))\s+(?P<msg>.+)$"
+)
 # 10.77.0.3 - - [23/Dec/2026:19:50:21 +0000] "GET /backup/ HTTP/1.1" 200 312 "-" "ua"
 LINE = re.compile(
     r'^(?P<ip>\S+) \S+ \S+ \[(?P<time>[^\]]+)\] "(?P<method>[A-Z]+) (?P<path>\S+)[^"]*" '
@@ -53,8 +62,13 @@ class Rule:
     path_prefix: str | None = None
     path_regex: re.Pattern | None = None
     user_agent_regex: re.Pattern | None = None
+    message_regex: re.Pattern | None = None
 
     def matches(self, rec: dict) -> bool:
+        if self.message_regex is not None:
+            return rec.get("source") == "sshd" and bool(self.message_regex.search(rec["message"]))
+        if rec.get("source", "nginx") != "nginx":
+            return False
         if self.method and rec["method"] not in self.method:
             return False
         if self.status and rec["status"] not in self.status:
@@ -97,7 +111,10 @@ def load_rules(data: object) -> list[Rule]:
         unknown = set(m) - MATCH_KEYS
         if unknown:
             raise EventError(f"rule {rid}: unknown match keys: {', '.join(sorted(unknown))}")
-        if not (set(m) & NEEDS_ONE_OF):
+        if "message_regex" in m:
+            if set(m) & WEB_KEYS:
+                raise EventError(f"rule {rid}: message_regex cannot be combined with web match keys")
+        elif not (set(m) & NEEDS_ONE_OF):
             raise EventError(f"rule {rid}: match needs a path or user agent condition, not only method or status")
         rule = Rule(rid, raw["technique"], raw["target"], str(raw.get("description", "")))
         if "method" in m:
@@ -114,7 +131,7 @@ def load_rules(data: object) -> list[Rule]:
                 if not isinstance(m[key], str) or not m[key].startswith("/"):
                     raise EventError(f"rule {rid}: {key} must be a string starting with /")
                 setattr(rule, key, m[key])
-        for key in ("path_regex", "user_agent_regex"):
+        for key in ("path_regex", "user_agent_regex", "message_regex"):
             if key in m:
                 try:
                     setattr(rule, key, re.compile(m[key]))
@@ -149,8 +166,22 @@ def parse_log(lines: Iterable[str]) -> Iterator[dict]:
             when = datetime.strptime(m["time"], TIME_FORMAT).astimezone(timezone.utc).timestamp()
         except ValueError:
             continue
-        yield {"when": when, "ip": m["ip"], "method": m["method"], "path": m["path"],
+        yield {"source": "nginx", "when": when, "ip": m["ip"], "method": m["method"], "path": m["path"],
                "status": int(m["status"]), "ua": m["ua"] or ""}
+
+
+def parse_sshd_log(lines: Iterable[str]) -> Iterator[dict]:
+    """Yield records from timestamped sshd output. Lines that do not parse are skipped."""
+    for raw in lines:
+        m = SSHD_LINE.match(raw.strip())
+        if not m:
+            continue
+        ts = re.sub(r"(\.\d{6})\d+", r"\1", m["ts"]).replace("Z", "+00:00")  # nanoseconds to microseconds
+        try:
+            when = datetime.fromisoformat(ts).timestamp()
+        except ValueError:
+            continue
+        yield {"source": "sshd", "when": when, "message": m["msg"]}
 
 
 @dataclass

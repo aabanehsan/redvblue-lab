@@ -7,7 +7,7 @@ import json
 import sys
 
 from . import __version__
-from .detect import detect, load_rules, parse_log, parse_start
+from .detect import detect, load_rules, parse_log, parse_sshd_log, parse_start
 from .emulate import emulate, load_playbook
 from .health import dump_events, load_manifest, watch
 from .scoring import EventError, ScoreConfig, parse_events, score
@@ -36,6 +36,7 @@ def build_parser() -> argparse.ArgumentParser:
     d.add_argument("rules", help="rule file (JSON)")
     d.add_argument("log", help="nginx access log (combined format)")
     d.add_argument("events", help="events.jsonl with the attack_step events to link detections to")
+    d.add_argument("--sshd-log", help="timestamped sshd log (docker compose logs --timestamps ssh) for sshd rules")
     d.add_argument("--round-start", required=True, help="when the round began: epoch seconds or ISO 8601 with offset")
     d.add_argument("-o", "--out", help="append events to this file instead of stdout")
     return p
@@ -100,7 +101,11 @@ def run_detect(args) -> int:
         with open(args.events, encoding="utf-8") as fh:
             steps = [e for e in parse_events(fh) if e["type"] == "attack_step"]
         with open(args.log, encoding="utf-8", errors="replace") as fh:
-            report = detect(parse_log(fh), rules, steps, start)
+            records = list(parse_log(fh))
+        if args.sshd_log:
+            with open(args.sshd_log, encoding="utf-8", errors="replace") as fh:
+                records += list(parse_sshd_log(fh))
+        report = detect(records, rules, steps, start)
         text = dump_events(report.events)
         if args.out:
             with open(args.out, "a", encoding="utf-8") as fh:

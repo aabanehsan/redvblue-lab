@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from rvb.cli import main
-from rvb.detect import detect, load_rules, parse_log, parse_start
+from rvb.detect import detect, load_rules, parse_log, parse_sshd_log, parse_start
 from rvb.scoring import EventError, parse_events, score
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -152,3 +152,75 @@ def test_cli_reports_bad_input(tmp_path, capsys):
     rc = main(["detect", str(bad), str(bad), str(bad), "--round-start", "0"])
     assert rc == 2
     assert "rvb: error" in capsys.readouterr().err
+
+
+def sshd(sec, msg, prefix="ssh-1  | "):
+    return f"{prefix}2026-12-23T19:00:{sec:02d}.123456789Z {msg}"
+
+
+SSH_STEPS = [
+    {"ts": 0.9, "type": "attack_step", "id": "e1", "technique": "T1046", "target": "ssh", "success": True},
+    {"ts": 9.9, "type": "attack_step", "id": "e5", "technique": "T1078", "target": "ssh", "success": True},
+]
+SSHD_LOG = [
+    sshd(1, "Connection closed by 10.77.0.1 port 40001 [preauth]"),
+    sshd(10, "Accepted password for student from 10.77.0.1 port 40002 ssh2"),
+    sshd(11, "Received disconnect from 10.77.0.1 port 40002:11: disconnected by user"),
+]
+
+
+def test_parse_sshd_log_reads_compose_and_plain_lines():
+    recs = list(parse_sshd_log([sshd(5, "Server listening on 0.0.0.0 port 22."), sshd(6, "x", prefix="")]))
+    assert [r["when"] for r in recs] == [START + 5.123456, START + 6.123456]
+    assert recs[0]["message"] == "Server listening on 0.0.0.0 port 22."
+    assert recs[0]["source"] == "sshd"
+
+
+def test_parse_sshd_log_skips_garbage():
+    assert list(parse_sshd_log(["", "no timestamp here", "2026-99-99T00:00:00Z bad date"])) == []
+
+
+def test_ssh_steps_are_detected_from_the_sshd_log():
+    rep = detect(list(parse_sshd_log(SSHD_LOG)), rules(), SSH_STEPS, START)
+    assert [(e["attack_id"], e["rule"]) for e in rep.events] == [
+        ("e1", "ssh-preauth-probe"),
+        ("e5", "ssh-password-login"),
+    ]
+    assert rep.undetected == [] and rep.unlinked_hits == 0
+
+
+def test_failed_password_is_not_a_login_detection():
+    log = [sshd(10, "Failed password for student from 10.77.0.1 port 40002 ssh2")]
+    rep = detect(list(parse_sshd_log(log)), rules(), SSH_STEPS[1:], START)
+    assert rep.events == [] and rep.undetected == ["e5"]
+
+
+def test_web_and_sshd_records_do_not_cross_match():
+    web = list(parse_log([line(3, "/backup/")]))
+    ssh = list(parse_sshd_log([sshd(3, "GET /backup/ HTTP/1.1")]))
+    by_id = {r.id: r for r in rules()}
+    assert by_id["web-backup-listing"].matches(web[0]) and not by_id["web-backup-listing"].matches(ssh[0])
+    assert not by_id["ssh-password-login"].matches(web[0])
+
+
+def test_message_regex_cannot_mix_with_web_keys():
+    base = {"id": "r", "technique": "T1078", "target": "ssh"}
+    with pytest.raises(EventError, match="cannot be combined"):
+        load_rules({"rules": [{**base, "match": {"message_regex": "x", "path_prefix": "/"}}]})
+    with pytest.raises(EventError, match="bad message_regex"):
+        load_rules({"rules": [{**base, "match": {"message_regex": "("}}]})
+
+
+def test_cli_scores_web_and_ssh_detections_together(tmp_path):
+    web = tmp_path / "access.log"
+    web.write_text("\n".join(LOG) + "\n")
+    ssh = tmp_path / "sshd.log"
+    ssh.write_text("\n".join(SSHD_LOG) + "\n")
+    ev = tmp_path / "events.jsonl"
+    ev.write_text("".join(json.dumps(e) + "\n" for e in STEPS + SSH_STEPS))
+    out = tmp_path / "out.jsonl"
+    rc = main(["detect", str(RULES), str(web), str(ev), "--sshd-log", str(ssh),
+               "--round-start", "2026-12-23T19:00:00Z", "-o", str(out)])
+    assert rc == 0
+    got = parse_events(out.read_text().splitlines())
+    assert sorted(e["attack_id"] for e in got) == ["e1", "e2", "e3", "e4", "e5"]
